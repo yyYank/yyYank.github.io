@@ -33,21 +33,16 @@ import {
 import { type Cycle } from './transientNoteState';
 import { useCycleRoutine } from './useCycleRoutine';
 import { CycleBadge, CycleSnackbar, RemainingDaysChip } from './CycleReminder';
-
-const TEMPLATE_STORAGE_KEY = 'transient-note-templates';
-const NOTE_STORAGE_KEY = 'transient-notes';
-const TOMORROW_TODO_STORAGE_KEY = 'transient-tomorrow-todos';
-const CYCLE_SEED_KEY = 'transient-cycle-templates-seeded';
-const NOTE_COLLAPSE_KEY = 'transient-note-collapse';
+import { DEFAULT_PROJECT_ID, getStorageKeys, type StorageKeys } from './transientProjectState';
 
 interface NoteCollapseState {
   date: string;
   notes: Record<string, boolean>;
 }
 
-function loadNoteCollapse(): Record<string, boolean> {
+function loadNoteCollapse(keys: StorageKeys): Record<string, boolean> {
   try {
-    const raw = localStorage.getItem(NOTE_COLLAPSE_KEY);
+    const raw = localStorage.getItem(keys.noteCollapse);
     if (!raw) return {};
     const parsed: NoteCollapseState = JSON.parse(raw);
     if (parsed.date !== getTodayKey()) return {};
@@ -57,9 +52,9 @@ function loadNoteCollapse(): Record<string, boolean> {
   }
 }
 
-function saveNoteCollapse(collapsed: Record<string, boolean>): void {
+function saveNoteCollapse(keys: StorageKeys, collapsed: Record<string, boolean>): void {
   const payload: NoteCollapseState = { date: getTodayKey(), notes: collapsed };
-  localStorage.setItem(NOTE_COLLAPSE_KEY, JSON.stringify(payload));
+  localStorage.setItem(keys.noteCollapse, JSON.stringify(payload));
 }
 
 const DEFAULT_TEMPLATES: Template[] = [
@@ -105,10 +100,10 @@ function getTodayKey(): string {
   return `${year}-${month}-${day}`;
 }
 
-function loadTemplates(): Template[] {
+function loadTemplates(keys: StorageKeys): Template[] {
   let templates: Template[];
   try {
-    const raw = localStorage.getItem(TEMPLATE_STORAGE_KEY);
+    const raw = localStorage.getItem(keys.templates);
     if (!raw) {
       templates = sortTemplates(DEFAULT_TEMPLATES);
     } else {
@@ -120,24 +115,24 @@ function loadTemplates(): Template[] {
   }
 
   // 週次・月次のデフォルトは一度だけ既存テンプレートへ追加する(削除したユーザーに再追加しない)
-  if (!localStorage.getItem(CYCLE_SEED_KEY)) {
+  if (!localStorage.getItem(keys.cycleSeed)) {
     templates = ensureCycleTemplates(templates);
-    localStorage.setItem(CYCLE_SEED_KEY, '1');
-    saveTemplates(templates);
+    localStorage.setItem(keys.cycleSeed, '1');
+    saveTemplates(keys, templates);
   }
 
   return templates;
 }
 
-function saveTemplates(templates: Template[]): void {
-  localStorage.setItem(TEMPLATE_STORAGE_KEY, JSON.stringify(sortTemplates(templates)));
+function saveTemplates(keys: StorageKeys, templates: Template[]): void {
+  localStorage.setItem(keys.templates, JSON.stringify(sortTemplates(templates)));
 }
 
-function loadNotes(): StoredNotes {
+function loadNotes(keys: StorageKeys): StoredNotes {
   const today = getTodayKey();
 
   try {
-    const raw = localStorage.getItem(NOTE_STORAGE_KEY);
+    const raw = localStorage.getItem(keys.notes);
     if (!raw) {
       return { date: today, notes: [], deletedTemplateIds: [] };
     }
@@ -149,14 +144,14 @@ function loadNotes(): StoredNotes {
   }
 }
 
-function saveNotes(notes: TransientNote[], deletedTemplateIds: string[]): void {
+function saveNotes(keys: StorageKeys, notes: TransientNote[], deletedTemplateIds: string[]): void {
   const payload: StoredNotes = { date: getTodayKey(), notes, deletedTemplateIds };
-  localStorage.setItem(NOTE_STORAGE_KEY, JSON.stringify(payload));
+  localStorage.setItem(keys.notes, JSON.stringify(payload));
 }
 
-function loadTomorrowTodos(): PersistentTodo[] {
+function loadTomorrowTodos(keys: StorageKeys): PersistentTodo[] {
   try {
-    const raw = localStorage.getItem(TOMORROW_TODO_STORAGE_KEY);
+    const raw = localStorage.getItem(keys.tomorrowTodos);
     if (!raw) {
       return [];
     }
@@ -168,8 +163,8 @@ function loadTomorrowTodos(): PersistentTodo[] {
   }
 }
 
-function saveTomorrowTodos(todos: PersistentTodo[]): void {
-  localStorage.setItem(TOMORROW_TODO_STORAGE_KEY, JSON.stringify(todos));
+function saveTomorrowTodos(keys: StorageKeys, todos: PersistentTodo[]): void {
+  localStorage.setItem(keys.tomorrowTodos, JSON.stringify(todos));
 }
 
 function formatDateTime(value: string): string {
@@ -183,7 +178,8 @@ function formatDateTime(value: string): string {
   }).format(date);
 }
 
-export default function TransientNotes() {
+export default function TransientNotes({ projectId = DEFAULT_PROJECT_ID }: { projectId?: string }) {
+  const storageKeys = useMemo(() => getStorageKeys(projectId), [projectId]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [notes, setNotes] = useState<TransientNote[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
@@ -207,11 +203,11 @@ export default function TransientNotes() {
   const templateNameInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const storedTemplates = loadTemplates();
-    const loadedNotes = loadNotes();
+    const storedTemplates = loadTemplates(storageKeys);
+    const loadedNotes = loadNotes(storageKeys);
     const storedNotes = loadedNotes.notes;
     const storedDeletedTemplateIds = loadedNotes.deletedTemplateIds;
-    const storedTomorrowTodos = loadTomorrowTodos();
+    const storedTomorrowTodos = loadTomorrowTodos(storageKeys);
     const syncedNotes = synchronizeNotesWithTemplates(
       storedNotes,
       storedTemplates,
@@ -223,7 +219,7 @@ export default function TransientNotes() {
     setDeletedTemplateIds(storedDeletedTemplateIds);
     setTomorrowTodos(storedTomorrowTodos);
     setSelectedTemplateId(storedTemplates[0]?.id ?? '');
-    setNoteCollapsed(loadNoteCollapse());
+    setNoteCollapsed(loadNoteCollapse(storageKeys));
     setTodayKey(loadedNotes.date);
     setIsHydrated(true);
   }, []);
@@ -259,7 +255,7 @@ export default function TransientNotes() {
       return;
     }
 
-    saveNotes(notes, deletedTemplateIds);
+    saveNotes(storageKeys, notes, deletedTemplateIds);
   }, [deletedTemplateIds, isHydrated, notes]);
 
   useEffect(() => {
@@ -267,7 +263,7 @@ export default function TransientNotes() {
       return;
     }
 
-    saveTomorrowTodos(tomorrowTodos);
+    saveTomorrowTodos(storageKeys, tomorrowTodos);
   }, [isHydrated, tomorrowTodos]);
 
   useEffect(() => {
@@ -281,7 +277,7 @@ export default function TransientNotes() {
         setTodayKey(currentDay);
         setDeletedTemplateIds([]);
         setNoteCollapsed({});
-        saveNoteCollapse({});
+        saveNoteCollapse(storageKeys, {});
         // 週次・月次は周期内ならチェック状態を保持したまま日次のみ再生成される
         setNotes((currentNotes) => synchronizeNotesWithTemplates(currentNotes, templates, []));
       }
@@ -335,7 +331,7 @@ export default function TransientNotes() {
   const toggleNoteCollapse = (noteId: string) => {
     setNoteCollapsed((current) => {
       const next = { ...current, [noteId]: !current[noteId] };
-      saveNoteCollapse(next);
+      saveNoteCollapse(storageKeys, next);
       return next;
     });
   };
@@ -378,7 +374,7 @@ export default function TransientNotes() {
     );
 
     setTemplates(updatedTemplates);
-    saveTemplates(updatedTemplates);
+    saveTemplates(storageKeys, updatedTemplates);
     setSelectedTemplateId(nextTemplate.id);
     resetTemplateForm();
   };
@@ -401,7 +397,7 @@ export default function TransientNotes() {
       sortTemplates(templates.filter((template) => template.id !== templateId))
     );
     setTemplates(updatedTemplates);
-    saveTemplates(updatedTemplates);
+    saveTemplates(storageKeys, updatedTemplates);
 
     const updatedNotes = notes.filter((note) => note.templateId !== templateId);
     setNotes(updatedNotes);
@@ -414,7 +410,7 @@ export default function TransientNotes() {
   const handleMoveTemplate = (templateId: string, direction: 'up' | 'down') => {
     const updatedTemplates = moveTemplate(templates, templateId, direction);
     setTemplates(updatedTemplates);
-    saveTemplates(updatedTemplates);
+    saveTemplates(storageKeys, updatedTemplates);
   };
 
   const handleCreateNote = () => {
