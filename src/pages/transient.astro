@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { FadeIn } from '../components/Motion';
-import TransientNotes from '../components/transient/TransientNotes.tsx';
+import TransientProjects from '../components/transient/TransientProjects.tsx';
 ---
 
 <BaseLayout title="Transient" description="Transient Notes: 一時的 / 非蓄積 / 自動消去のノート">
@@ -13,6 +13,6 @@ import TransientNotes from '../components/transient/TransientNotes.tsx';
       </div>
     </FadeIn>
 
-    <TransientNotes client:load />
+    <TransientProjects client:load />
   </div>
 </BaseLayout>

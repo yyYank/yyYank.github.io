@@ -100,22 +100,24 @@ function getTodayKey(): string {
   return `${year}-${month}-${day}`;
 }
 
-function loadTemplates(keys: StorageKeys): Template[] {
+function loadTemplates(keys: StorageKeys, withDefaults: boolean): Template[] {
+  // 追加したプロジェクトはユーザーが自分でテンプレートを作るので、空から始める
+  const fallbackTemplates = withDefaults ? sortTemplates(DEFAULT_TEMPLATES) : [];
   let templates: Template[];
   try {
     const raw = localStorage.getItem(keys.templates);
     if (!raw) {
-      templates = sortTemplates(DEFAULT_TEMPLATES);
+      templates = fallbackTemplates;
     } else {
       const parsed = JSON.parse(raw) as Partial<Template>[];
-      templates = parsed.length > 0 ? normalizeTemplates(parsed) : sortTemplates(DEFAULT_TEMPLATES);
+      templates = parsed.length > 0 ? normalizeTemplates(parsed) : fallbackTemplates;
     }
   } catch {
-    templates = sortTemplates(DEFAULT_TEMPLATES);
+    templates = fallbackTemplates;
   }
 
   // 週次・月次のデフォルトは一度だけ既存テンプレートへ追加する(削除したユーザーに再追加しない)
-  if (!localStorage.getItem(keys.cycleSeed)) {
+  if (withDefaults && !localStorage.getItem(keys.cycleSeed)) {
     templates = ensureCycleTemplates(templates);
     localStorage.setItem(keys.cycleSeed, '1');
     saveTemplates(keys, templates);
@@ -203,7 +205,7 @@ export default function TransientNotes({ projectId = DEFAULT_PROJECT_ID }: { pro
   const templateNameInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const storedTemplates = loadTemplates(storageKeys);
+    const storedTemplates = loadTemplates(storageKeys, projectId === DEFAULT_PROJECT_ID);
     const loadedNotes = loadNotes(storageKeys);
     const storedNotes = loadedNotes.notes;
     const storedDeletedTemplateIds = loadedNotes.deletedTemplateIds;
