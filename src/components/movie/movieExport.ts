@@ -65,3 +65,7 @@ export async function encodeToMp4(
     if (handler) ffmpeg.off('progress', handler);
   }
 }
+
+export async function encodeToMp3(ffmpeg: FFmpeg, inputName: string, outputName: string): Promise<void> {
+  await ffmpeg.exec(['-i', inputName, '-vn', '-codec:a', 'libmp3lame', '-b:a', '192k', outputName]);
+}

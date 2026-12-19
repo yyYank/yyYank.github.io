@@ -10,6 +10,7 @@ import AudioTrimmer from '../components/sounds/AudioTrimmer.tsx';
 import AudioVolumeChanger from '../components/sounds/AudioVolumeChanger.tsx';
 import MovieTrimmer from '../components/movie/MovieTrimmer.tsx';
 import MovToMp4Converter from '../components/movie/MovToMp4Converter.tsx';
+import Mp4ToMp3Converter from '../components/movie/Mp4ToMp3Converter.tsx';
 import MovieConcatenator from '../components/movie/MovieConcatenator.tsx';
 import OcrTool from '../components/ocr/OcrTool.astro';
 import SnippetSearch from '../components/snippet/SnippetSearch.tsx';
@@ -116,6 +117,9 @@ const groups = [
       <MovieTrimmer client:load />
       <div class="mt-6">
         <MovToMp4Converter client:load />
+      </div>
+      <div class="mt-6">
+        <Mp4ToMp3Converter client:load />
       </div>
       <div class="mt-6">
         <MovieConcatenator client:load />

@@ -51,4 +51,8 @@ run_ffmpeg -i input.mp4 \
   full-encoded.mp4
 assert_file full-encoded.mp4
 
+echo "Test 4: encodeToMp3 args (libmp3lame, no video)"
+run_ffmpeg -i input.mp4 -vn -codec:a libmp3lame -b:a 192k output.mp3
+assert_file output.mp3
+
 echo "All ffmpeg CLI tests passed."
